@@ -11,50 +11,33 @@ public final class QueryResult {
     private final Route[] top = new Route[K];
 
     private int worstIdx = 0;
+    private Route worst = null;
 
     public void addCount(long delta) {
         this.count += delta;
     }
 
-    public void offer(int price, int duration, int flights, int f1, int f2, int f3) {
-        if (size == K && price > top[worstIdx].price()) {
-            return;
-        }
-
-        Route candidate = new Route(price, duration, flights, f1, f2, f3);
-
-        if (size < K) {
-            top[size++] = candidate;
-            if (size == K) {
-                recalculateWorst();
-            }
-            return;
-        }
-
-        if (candidate.compareTo(top[worstIdx]) >= 0) {
-            return;
-        }
-
-        top[worstIdx] = candidate;
-        recalculateWorst();
+    public void offer(int price, int duration, int f1, int f2, int f3) {
+        if (size == K && price > worst.price()) return;
+        insert(new Route(price, duration, f1, f2, f3));
     }
 
     public void merge(QueryResult other) {
-        this.count += other.count;
+        count += other.count;
         for (int i = 0; i < other.size; ++i) {
-            Route r = other.top[i];
-            if (size < K) {
-                top[size++] = r;
-                if (size == K) {
-                    recalculateWorst();
-                }
-            } else if (r.compareTo(top[worstIdx]) < 0) {
-                top[worstIdx] = r;
-                recalculateWorst();
-            }
+            insert(other.top[i]);
         }
     }
 
+    private void insert(Route r) {
+        if (size < K) {
+            top[size++] = r;
+            if (size == K) recalculateWorst();
+        } else if (r.compareTo(worst) < 0) {
+            top[worstIdx] = r;
+            recalculateWorst();
+        }
+    }
 
     public long count() {
         return count;
@@ -67,10 +50,13 @@ public final class QueryResult {
     }
 
     private void recalculateWorst() {
-        for (int i = 0; i < size; ++i) {
-            if (top[i].compareTo(top[worstIdx]) > 0) {
-                worstIdx = i;
+        int maxIdx = 0;
+        for (int i = 1; i < size; i++) {
+            if (top[i].compareTo(top[maxIdx]) > 0) {
+                maxIdx = i;
             }
         }
+        worstIdx = maxIdx;
+        worst = top[maxIdx];
     }
 }

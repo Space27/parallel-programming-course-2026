@@ -4,13 +4,20 @@ import lab3.Schedule;
 
 import java.util.Arrays;
 
-public class ScheduleIndex {
+public final class ScheduleIndex {
 
-    // long = (filterAirport << 49) | (dep << 25) | flightId
+    // long = (otherEnd << 49) | (dep << 25) | flightId
     private final long[][] index;
 
-    private ScheduleIndex(int airports) {
+    private final int[][] arr;
+    private final int[][] price;
+    private final int[][] to;   // только в прямом индексе: в обратном to всегда равен аэропорту корзины
+
+    private ScheduleIndex(int airports, boolean reverse) {
         this.index = new long[airports][];
+        this.arr = new int[airports][];
+        this.price = new int[airports][];
+        this.to = reverse ? null : new int[airports][];
     }
 
     public static ScheduleIndex direct(Schedule schedule) {
@@ -26,19 +33,47 @@ public class ScheduleIndex {
     }
 
     /**
-     * Находит все рейсы в заданном интервале времени из заданного аэропорта
+     * Находит все рейсы в заданном интервале времени из (до) заданного аэропорта
      * <br> Пример: reverse.flightsRange(To, X, a, b) даёт рейсы X -> To с вылетом в [a, b].
+     *
      * @param airport  корзина индекса (вылет в прямом, прилёт в обратном)
      * @param otherEnd аэропорт на другом конце рейса (в прямом индексе 0)
      * @param after    минимальное время вылета включительно
      * @param before   максимальное время вылета включительно
-     * @return диапазон позиций [from, to) в {@link #raw(int)}: from = (int) (r >>> 32), to = (int) r
+     * @return диапазон позиций [from, to) в корзине; распаковка: {@link #rangeFrom(long)}, {@link #rangeTo(long)}
      */
     public long flightsRange(int airport, int otherEnd, int after, int before) {
         long[] arr = index[airport];
         int from = lowerBound(arr, pack(otherEnd, after, 0));
         int to = upperBound(arr, from, pack(otherEnd, before, 0x1FFFFFF));
         return (((long) from) << 32) | (to & 0xFFFFFFFFL);
+    }
+
+    public static int rangeFrom(long range) {
+        return (int) (range >>> 32);
+    }
+
+    public static int rangeTo(long range) {
+        return (int) range;
+    }
+
+    public int flightId(int airport, int pos) {
+        return unpackFlightId(index[airport][pos]);
+    }
+
+    public int[] arr(int airport) {
+        return arr[airport];
+    }
+
+    public int[] price(int airport) {
+        return price[airport];
+    }
+
+    /**
+     * Только для прямого индекса.
+     */
+    public int[] to(int airport) {
+        return to[airport];
     }
 
     public long[] raw(int airport) {
@@ -54,31 +89,46 @@ public class ScheduleIndex {
     }
 
     private static ScheduleIndex create(Schedule schedule, boolean reverse) {
-        ScheduleIndex scheduleIndex = new ScheduleIndex(schedule.nAirports);
+        ScheduleIndex scheduleIndex = new ScheduleIndex(schedule.nAirports, reverse);
         int[] count = new int[schedule.nAirports];
 
         for (int i = 0; i < schedule.nFlights; ++i) {
             ++count[reverse ? schedule.to(i) : schedule.from(i)];
         }
 
-        for (int i = 0; i < scheduleIndex.index.length; ++i) {
-            scheduleIndex.index[i] = new long[count[i]];
+        for (int a = 0; a < scheduleIndex.index.length; ++a) {
+            scheduleIndex.index[a] = new long[count[a]];
         }
 
         for (int i = 0; i < schedule.nFlights; ++i) {
             int group = reverse ? schedule.to(i) : schedule.from(i);
-            int filter = reverse ? schedule.from(i) : 0;
-            scheduleIndex.index[group][--count[group]] = pack(filter, schedule.dep(i), i);
+            int otherEnd = reverse ? schedule.from(i) : 0;
+            scheduleIndex.index[group][--count[group]] = pack(otherEnd, schedule.dep(i), i);
         }
 
-        for (long[] arr : scheduleIndex.index) {
-            Arrays.sort(arr);
+        for (int a = 0; a < scheduleIndex.index.length; ++a) {
+            long[] keys = scheduleIndex.index[a];
+            Arrays.sort(keys);
+
+            int[] arr = new int[keys.length];
+            int[] price = new int[keys.length];
+            int[] to = reverse ? null : new int[keys.length];
+            for (int i = 0; i < keys.length; ++i) {
+                int id = unpackFlightId(keys[i]);
+                arr[i] = schedule.arr(id);
+                price[i] = schedule.price(id);
+                if (to != null) to[i] = schedule.to(id);
+            }
+            scheduleIndex.arr[a] = arr;
+            scheduleIndex.price[a] = price;
+            if (to != null) scheduleIndex.to[a] = to;
         }
+
         return scheduleIndex;
     }
 
-    private static long pack(int filter, int dep, int flightId) {
-        return ((long) filter << 49) | ((dep & 0xFFFFFFL) << 25) | (flightId & 0x1FFFFFFL);
+    private static long pack(int otherEnd, int dep, int flightId) {
+        return ((long) otherEnd << 49) | ((dep & 0xFFFFFFL) << 25) | (flightId & 0x1FFFFFFL);
     }
 
     private static int lowerBound(long[] arr, long targetKey) {
