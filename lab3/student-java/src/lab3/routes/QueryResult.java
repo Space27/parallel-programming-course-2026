@@ -17,6 +17,10 @@ public final class QueryResult {
         this.count += delta;
     }
 
+    public int worstPrice() {
+        return size == K ? worst.price() : Integer.MAX_VALUE;
+    }
+
     public void offer(int price, int duration, int f1, int f2, int f3) {
         if (size == K && price > worst.price()) return;
         insert(new Route(price, duration, f1, f2, f3));

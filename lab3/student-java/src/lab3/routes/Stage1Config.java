@@ -10,6 +10,7 @@ public record Stage1Config(
         int runs,
         boolean threadStats,
         boolean bench,
+        boolean prune,
         Path schedulePath,
         Path queriesPath,
         Path outputPath // null -> System.out
@@ -23,6 +24,7 @@ public record Stage1Config(
         int runs = 5;
         boolean threadStats = false;
         boolean bench = false;
+        boolean prune = true;
         Path schedulePath = Path.of("data/schedule.bin");
         Path queriesPath = Path.of("data/queries.txt");
         Path outputPath = null;
@@ -37,6 +39,7 @@ public record Stage1Config(
                 case "--runs", "-r" -> runs = Integer.parseInt(args[++i]);
                 case "--thread-stats", "-ts" -> threadStats = true;
                 case "--bench", "-b" -> bench = true;
+                case "--no-prune", "-np" -> prune = false;
                 case "--schedule", "-s" -> schedulePath = Path.of(args[++i]);
                 case "--queries", "-q" -> queriesPath = Path.of(args[++i]);
                 case "--output", "-o" -> outputPath = Path.of(args[++i]);
@@ -59,7 +62,7 @@ public record Stage1Config(
         if (warmup < 0) throw new IllegalArgumentException("warmup must be >= 0");
 
         return new Stage1Config(
-                mode, threads, threshold, warmup, runs, threadStats, bench, schedulePath, queriesPath, outputPath
+                mode, threads, threshold, warmup, runs, threadStats, bench, prune, schedulePath, queriesPath, outputPath
         );
     }
 }
