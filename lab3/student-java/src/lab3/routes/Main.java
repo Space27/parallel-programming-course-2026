@@ -2,6 +2,7 @@ package lab3.routes;
 
 import lab3.Schedule;
 import lab3.routes.routefinder.ForkJoinRouteFinder;
+import lab3.routes.routefinder.PoolRouteFinder;
 import lab3.routes.routefinder.RouteFinder;
 import lab3.routes.routefinder.SequentialRouteFinder;
 
@@ -62,8 +63,9 @@ public class Main {
 
     private static RouteFinder createFinder(Stage1Config cfg, ScheduleIndex direct, ScheduleIndex reverse) {
         return switch (cfg.mode().toLowerCase()) {
-            case "seq" -> new SequentialRouteFinder(direct, reverse, cfg.prune());
-            case "forkjoin" -> new ForkJoinRouteFinder(direct, reverse, cfg.threads(), cfg.threshold(), cfg.prune());
+            case "seq" -> new SequentialRouteFinder(direct, reverse, cfg.prune(), cfg.threadStats());
+            case "forkjoin" -> new ForkJoinRouteFinder(direct, reverse, cfg.threads(), cfg.threshold(), cfg.prune(), cfg.threadStats());
+            case "pool" -> new PoolRouteFinder(direct, reverse, cfg.threads(), cfg.prune(), cfg.threadStats());
             default -> throw new IllegalArgumentException("Unknown mode: " + cfg.mode());
         };
     }

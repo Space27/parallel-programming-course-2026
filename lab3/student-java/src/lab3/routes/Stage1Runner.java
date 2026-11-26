@@ -60,10 +60,10 @@ public final class Stage1Runner {
             }
 
             Arrays.sort(samplesNanos);
-            double medianMs = samplesNanos[runs / 2] / 1_000_000.;
+            double medianMs = (runs % 2 == 0 ? (samplesNanos[runs / 2 - 1] + samplesNanos[runs / 2]) / 2. : samplesNanos[runs / 2]) / 1_000_000.;
             double minMs = samplesNanos[0] / 1_000_000.;
             double maxMs = samplesNanos[runs - 1] / 1_000_000.;
-            err.printf("BENCHMARK mode=%s Q%d (%s->%s) min=%.1f median=%.1f max=%.1f ms (count=%d)%n",
+            err.printf("BENCHMARK mode=%s Q%-2d (%s->%s) min=%.1f median=%.1f max=%.1f ms (count=%d)%n",
                     finder.name(), q.index(), q.fromCode(), q.toCode(), minMs, medianMs, maxMs, count);
         }
     }

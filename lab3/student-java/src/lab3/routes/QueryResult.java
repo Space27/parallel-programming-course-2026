@@ -26,11 +26,12 @@ public final class QueryResult {
         insert(new Route(price, duration, f1, f2, f3));
     }
 
-    public void merge(QueryResult other) {
+    public QueryResult merge(QueryResult other) {
         count += other.count;
         for (int i = 0; i < other.size; ++i) {
             insert(other.top[i]);
         }
+        return this;
     }
 
     private void insert(Route r) {

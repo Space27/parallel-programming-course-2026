@@ -2,8 +2,14 @@ name: Lab 3 CI
 
 on:
   push:
+    paths: [ 'lab3/**', '.github/workflows/lab3.yml' ]
   pull_request:
+    paths: [ 'lab3/**', '.github/workflows/lab3.yml' ]
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -16,6 +22,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [ seq, forkjoin, pool ]
 
     steps:
       - name: Checkout
@@ -27,22 +37,16 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Generate schedule
-        run: bash student-java/gen.sh
+      - name: Generate schedule and build
+        run: |
+          bash student-java/gen.sh &
+          gen_pid=$!
+          bash student-java/build.sh
+          wait "$gen_pid"
 
-      - name: Build
-        run: bash student-java/build.sh
-
-      - name: Test Sequential
+      - name: Test ${{ matrix.mode }}
         run: |
           java -cp student-java/out lab3.routes.Main \
-            -m seq -t 1 -w 0 -o "$RUNNER_TEMP/seq.txt"
+            -m "${{ matrix.mode }}" -w 0 -o "$RUNNER_TEMP/${{ matrix.mode }}.txt"
 
-          bash student-java/check.sh "$RUNNER_TEMP/seq.txt"
-
-      - name: Test ForkJoin
-        run: |
-          java -cp student-java/out lab3.routes.Main \
-            -m forkjoin -t 1 -w 0 -o "$RUNNER_TEMP/seq.txt"
-
-          bash student-java/check.sh "$RUNNER_TEMP/seq.txt"
+          bash student-java/check.sh "$RUNNER_TEMP/${{ matrix.mode }}.txt"

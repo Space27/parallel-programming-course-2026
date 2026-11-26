@@ -8,12 +8,13 @@ public class SequentialRouteFinder implements RouteFinder {
     private final ScheduleIndex direct;
     private final ScheduleIndex reverse;
     private final boolean prune;
-    private ThreadStats stats = new ThreadStats();
+    private final ThreadStats stats;
 
-    public SequentialRouteFinder(ScheduleIndex direct, ScheduleIndex reverse, boolean prune) {
+    public SequentialRouteFinder(ScheduleIndex direct, ScheduleIndex reverse, boolean prune, boolean collectStats) {
         this.direct = direct;
         this.reverse = reverse;
         this.prune = prune;
+        this.stats = ThreadStats.create(collectStats);
     }
 
     @Override
@@ -23,7 +24,7 @@ public class SequentialRouteFinder implements RouteFinder {
 
     @Override
     public void resetStats() {
-        this.stats = new ThreadStats();
+        stats.reset();
     }
 
     @Override
@@ -35,7 +36,7 @@ public class SequentialRouteFinder implements RouteFinder {
     public QueryResult find(int from, int to, int day) {
         QueryResult result = new QueryResult();
 
-        long startNanos = System.nanoTime();
+        long startNanos = stats.start();
 
         long firstRange = direct.flightsRange(from, MINUTES_IN_DAY * day, MINUTES_IN_DAY * (day + 1) - 1);
         int f1End = ScheduleIndex.rangeTo(firstRange);
@@ -61,7 +62,7 @@ public class SequentialRouteFinder implements RouteFinder {
             }
         }
 
-        stats.record(System.nanoTime() - startNanos, result.count());
+        stats.record(startNanos, result.count());
 
         return result;
     }

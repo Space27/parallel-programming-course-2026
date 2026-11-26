@@ -15,14 +15,15 @@ public class ForkJoinRouteFinder implements RouteFinder {
     private final ForkJoinPool pool;
     private final boolean prune;
     private final AtomicInteger worstPrice = new AtomicInteger(Integer.MAX_VALUE);
-    private ThreadStats stats = new ThreadStats();
+    private final ThreadStats stats;
 
-    public ForkJoinRouteFinder(ScheduleIndex direct, ScheduleIndex reverse, int threads, int threshold, boolean prune) {
+    public ForkJoinRouteFinder(ScheduleIndex direct, ScheduleIndex reverse, int threads, int threshold, boolean prune, boolean collectStats) {
         this.direct = direct;
         this.reverse = reverse;
         this.threshold = threshold;
         this.pool = new ForkJoinPool(threads);
         this.prune = prune;
+        this.stats = ThreadStats.create(collectStats);
     }
 
     @Override
@@ -32,7 +33,7 @@ public class ForkJoinRouteFinder implements RouteFinder {
 
     @Override
     public void resetStats() {
-        this.stats = new ThreadStats();
+        stats.reset();
     }
 
     @Override
@@ -63,7 +64,7 @@ public class ForkJoinRouteFinder implements RouteFinder {
             int from, int to, int firstTo, int firstDep, int firstPrice, int firstId, int f2Start, int f2End
     ) {
         QueryResult result = new QueryResult();
-        long startNanos = System.nanoTime();
+        long startNanos = stats.start();
 
         long routes = RouteSearchUtils.searchSecondRange(
                 direct, reverse, from, to,
@@ -72,7 +73,7 @@ public class ForkJoinRouteFinder implements RouteFinder {
         );
 
         updateWorstPrice(result.worstPrice());
-        stats.record(System.nanoTime() - startNanos, routes);
+        stats.record(startNanos, routes);
 
         return result;
     }
@@ -104,14 +105,15 @@ public class ForkJoinRouteFinder implements RouteFinder {
                     QueryResult directResult = new QueryResult();
                     directResult.addCount(1);
                     directResult.offer(firstPrice, firstArr - firstDep, firstId, -1, -1);
-                    stats.record(0L, 1L);
+                    stats.record(0, 1L); // вызов System.nanoTime стоит +- как код выше, поэтому можно пренебречь
                     return directResult;
                 }
 
                 long secondRange = direct.flightsRange(firstTo, firstArr + 60, firstArr + 360);
-                int f2Start = ScheduleIndex.rangeFrom(secondRange), f2End = ScheduleIndex.rangeTo(secondRange);
 
-                return new SecondTask(from, to, firstTo, firstDep, firstPrice, firstId, f2Start, f2End).compute();
+                return new SecondTask(from, to, firstTo, firstDep, firstPrice, firstId,
+                        ScheduleIndex.rangeFrom(secondRange), ScheduleIndex.rangeTo(secondRange))
+                        .compute();
             } else {
                 int mid = (start + end) >>> 1;
                 FirstTask left = new FirstTask(from, to, start, mid);
