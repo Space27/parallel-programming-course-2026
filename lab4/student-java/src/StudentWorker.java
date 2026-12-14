@@ -1,5 +1,7 @@
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 final class StudentWorker {
 
@@ -35,6 +37,7 @@ final class StudentWorker {
 
     static void reduce(int partition, int level, Broker broker) throws Exception {
         Map<String, Long> sums = new HashMap<>();
+        Set<String> seenKeys = new HashSet<>();
 
         int next = broker.offset(partition);
         while (true) {
@@ -45,7 +48,7 @@ final class StudentWorker {
                 Thread.sleep(5);
             } else if (batch.state() == Broker.State.RECORDS) {
                 for (Broker.Record rec : batch.records()) {
-                    sums.merge(rec.category(), rec.value(), Long::sum);
+                    if (seenKeys.add(rec.key())) sums.merge(rec.category(), rec.value(), Long::sum);
                 }
                 next = batch.records().get(batch.records().size() - 1).offset() + 1;
                 broker.commit(partition, next);
@@ -62,7 +65,7 @@ final class StudentWorker {
 
         try {
             if (split.length != 4 || split[0].isBlank() || split[1].isBlank()
-                    || split[2].startsWith("+") || Long.parseLong(split[2]) < 0
+                    || split[2].startsWith("+") || split[2].startsWith("-") || Long.parseLong(split[2]) < 0
                     || !("PAID".equals(split[3]) || "PENDING".equals(split[3]) || "CANCELLED".equals(split[3]))) {
                 return null;
             }
