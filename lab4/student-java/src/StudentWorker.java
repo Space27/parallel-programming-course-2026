@@ -8,10 +8,26 @@ final class StudentWorker {
     }
 
     static void map(Broker.Chunk chunk, int partitions, int level, Broker broker) throws Exception {
-        for (String s : chunk.rows()) {
-            String[] split = s.split(",", -1);
-            if ("PAID".equals(split[split.length - 1])) {
-                broker.append(partition(split[1], partitions), split[0], split[1], Long.parseLong(split[2]));
+        if (level == 1) {
+            for (String s : chunk.rows()) {
+                String[] split = s.split(",", -1);
+                if ("PAID".equals(split[split.length - 1])) {
+                    broker.append(partition(split[1], partitions), split[0], split[1], Long.parseLong(split[2]));
+                }
+            }
+        } else if (level >= 2) {
+            Map<String, Long> sums = new HashMap<>();
+
+            for (String s : chunk.rows()) {
+                String[] split = parseRow(s);
+                if (split == null) broker.dlq(s);
+                else if ("PAID".equals(split[3])) {
+                    sums.merge(split[1], Long.parseLong(split[2]), Long::sum);
+                }
+            }
+
+            for (Map.Entry<String, Long> entry : sums.entrySet()) {
+                broker.append(partition(entry.getKey(), partitions), chunk.id() + ":" + entry.getKey(), entry.getKey(), entry.getValue());
             }
         }
         broker.ack(chunk.tag());
@@ -39,5 +55,21 @@ final class StudentWorker {
         for (Map.Entry<String, Long> entry : sums.entrySet()) {
             broker.result(partition, entry.getKey(), entry.getValue());
         }
+    }
+
+    static String[] parseRow(String raw) {
+        String[] split = raw.split(",", -1);
+
+        try {
+            if (split.length != 4 || split[0].isBlank() || split[1].isBlank()
+                    || split[2].startsWith("+") || Long.parseLong(split[2]) < 0
+                    || !("PAID".equals(split[3]) || "PENDING".equals(split[3]) || "CANCELLED".equals(split[3]))) {
+                return null;
+            }
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+
+        return split;
     }
 }
